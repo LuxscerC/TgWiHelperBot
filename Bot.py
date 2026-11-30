@@ -342,8 +342,6 @@ async def resolve_user(message: Message) -> Optional[int]:
 def build_menu() -> ReplyKeyboardMarkup:
     builder = ReplyKeyboardBuilder()
     builder.row(KeyboardButton(text="Команды"))
-    builder.row(KeyboardButton(text="Курс"), KeyboardButton(text="Праздники"), KeyboardButton(text="Факт"))
-    builder.adjust(1, 3)
     return builder.as_markup(resize_keyboard=True)
 
 HELP_TEXT = """📋 Список команд:
@@ -377,6 +375,7 @@ HELP_TEXT = """📋 Список команд:
 Репорт — тегнуть админов (только ответом на сообщение)
 
 Пин — закрепить сообщение (ответом)
+Анпин — открепить сообщение (ответом)
 
 Праздники — праздники сегодня (МСК)
 Факт — случайный факт о природе
@@ -550,22 +549,18 @@ async def cmd_currency(message: Message):
                     rates["CNY"] = inv.get("CNY", 0)
                     rates["GBP"] = inv.get("GBP", 0)
                     rates["BYN"] = inv.get("BYN", 0)
-            async with session.get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum&vs_currencies=rub") as resp:
+            async with session.get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin,ethereum,the-open-network&vs_currencies=rub") as resp:
                 if resp.status == 200:
                     data = await resp.json()
                     rates["BTC"] = data.get("bitcoin", {}).get("rub", 0)
                     rates["ETH"] = data.get("ethereum", {}).get("rub", 0)
-            async with session.get("https://api.exchangerate-api.com/v4/latest/XAU") as resp:
-                if resp.status == 200:
-                    data = await resp.json()
-                    xau_to_rub = data.get("rates", {}).get("RUB", 0)
-                    rates["GOLD"] = xau_to_rub / 31.1035 if xau_to_rub else 0
+                    rates["TON"] = data.get("the-open-network", {}).get("rub", 0)
         text = "💱 Курсы к рублю:\n\n"
         text += f"₿ Биткоин: {rates.get('BTC', 0):,.0f} ₽\n"
-        text += f"Ξ Эфир: {rates.get('ETH', 0):,.0f} ₽\n"
+        text += f"Ξ Эфиркойн: {rates.get('ETH', 0):,.0f} ₽\n"
+        text += f"💎 Toncoin: {rates.get('TON', 0):,.0f} ₽\n"
         text += f"$ Доллар: {rates.get('USD', 0):.2f} ₽\n"
         text += f"€ Евро: {rates.get('EUR', 0):.2f} ₽\n"
-        text += f"🥇 Грамм золота: {rates.get('GOLD', 0):,.0f} ₽\n"
         text += f"¥ Юань: {rates.get('CNY', 0):.2f} ₽\n"
         text += f"Br Белорусский рубль: {rates.get('BYN', 0):.2f} ₽\n"
         text += f"£ Фунт: {rates.get('GBP', 0):.2f} ₽"
@@ -622,22 +617,42 @@ async def cmd_pin(message: Message):
     except Exception as e:
         await message.answer(f"Ошибка: {e}")
 
+@dp.message(F.text.startswith("Анпин") | F.text.startswith("анпин") | F.text.startswith(".анпин") | F.text.startswith("/анпин") | F.text.startswith("!анпин") | F.text.startswith("Сап анпин") | F.text.startswith("сап анпин"))
+async def cmd_unpin(message: Message):
+    if not await check_admin(message):
+        await message.answer("Только для администраторов.")
+        return
+    if not message.reply_to_message:
+        await message.answer("Ответь на сообщение, которое нужно открепить.")
+        return
+    try:
+        await bot.unpin_chat_message(message.chat.id, message.reply_to_message.message_id)
+        await message.answer("Сообщение откреплено.")
+    except Exception as e:
+        await message.answer(f"Ошибка: {e}")
+
 @dp.message(F.text.lower().in_({"праздники", ".праздники", "/праздники", "!праздники", "сап праздники"}))
 async def cmd_holidays(message: Message):
     try:
         import aiohttp
-        today = datetime.now(timezone(timedelta(hours=3))).strftime("%m-%d")
+        today = datetime.now(timezone(timedelta(hours=3))).strftime("%Y-%m-%d")
+        today_display = datetime.now(timezone(timedelta(hours=3))).strftime("%d.%m.%Y")
         async with aiohttp.ClientSession() as session:
-            url = f"https://date.nager.at/api/v3/PublicHolidays/{datetime.now().year}/RU"
+            url = "https://date.nager.at/api/v3/NextPublicHolidaysWorldwide"
             async with session.get(url) as resp:
                 if resp.status == 200:
                     holidays = await resp.json()
-                    today_h = [h for h in holidays if h.get("date", "").endswith(today)]
+                    today_h = [h for h in holidays if h.get("date") == today]
                     if today_h:
-                        names = ", ".join(h.get("localName") or h.get("name") for h in today_h)
-                        await message.answer(f"🎉 Сегодня ({today}): {names}")
+                        lines = []
+                        for h in today_h:
+                            name = h.get("localName") or h.get("name") or "Праздник"
+                            country = h.get("countryCode", "")
+                            lines.append(f"• {name} ({country})")
+                        text = f"🎉 Сегодня ({today_display}) праздники в мире:\n\n" + "\n".join(lines)
+                        await message.answer(text)
                     else:
-                        await message.answer(f"Сегодня ({datetime.now(timezone(timedelta(hours=3))).strftime('%d.%m.%Y')}) официальных праздников в России нет.")
+                        await message.answer(f"Сегодня ({today_display}) официальных праздников в мире нет (по доступным данным).")
                 else:
                     await message.answer("Не удалось получить данные о праздниках.")
     except Exception as e:
