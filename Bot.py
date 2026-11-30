@@ -341,7 +341,14 @@ async def resolve_user(message: Message) -> Optional[int]:
 
 def build_menu() -> ReplyKeyboardMarkup:
     builder = ReplyKeyboardBuilder()
-    builder.row(KeyboardButton(text="Команды"))
+    builder.row(
+        KeyboardButton(text="Команды"),
+        KeyboardButton(text="Курс")
+    )
+    builder.row(
+        KeyboardButton(text="Факт"),
+        KeyboardButton(text="Праздники")
+    )
     return builder.as_markup(resize_keyboard=True)
 
 HELP_TEXT = """📋 Список команд:
