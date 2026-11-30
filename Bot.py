@@ -397,9 +397,10 @@ async def on_startup():
 
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
+    markup = build_menu() if message.chat.type == ChatType.PRIVATE else None
     await message.answer(
         "Приветствую!\n/help для полного доступа команд.",
-        reply_markup=build_menu()
+        reply_markup=markup
     )
 
 @dp.message(Command("help"))
