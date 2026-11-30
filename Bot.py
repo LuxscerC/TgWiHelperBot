@@ -8,7 +8,7 @@ from typing import Optional
 
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import Command, CommandStart
-from aiogram.types import Message, ChatPermissions, ReplyKeyboardMarkup, KeyboardButton
+from aiogram.types import Message, ChatPermissions, ReplyKeyboardMarkup, KeyboardButton, BotCommand
 from aiogram.utils.keyboard import ReplyKeyboardBuilder
 from aiogram.enums import ChatType, ChatMemberStatus
 
@@ -382,6 +382,12 @@ HELP_TEXT = """📋 Список команд:
 
 Префиксы: . / ! Сап"""
 
+@dp.startup()
+async def on_startup():
+    await bot.set_my_commands([
+        BotCommand(command="help", description="Команды"),
+    ])
+
 @dp.message(CommandStart())
 async def cmd_start(message: Message):
     await message.answer(
@@ -626,7 +632,7 @@ async def cmd_unpin(message: Message):
         await message.answer("Ответь на сообщение, которое нужно открепить.")
         return
     try:
-        await bot.unpin_chat_message(message.chat.id, message.reply_to_message.message_id)
+        await bot.unpin_chat_message(chat_id=message.chat.id, message_id=message.reply_to_message.message_id)
         await message.answer("Сообщение откреплено.")
     except Exception as e:
         await message.answer(f"Ошибка: {e}")
