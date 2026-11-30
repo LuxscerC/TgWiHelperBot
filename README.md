@@ -1,1 +1,1 @@
-# TgWiHelperBot
+@WiHelperBot
